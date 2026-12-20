@@ -12,16 +12,15 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.x
+          node-version: 24.x # trusted publishing needs npm 11.5.1 or later
           cache: npm
-          registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npm run lint
       - run: npm run build
@@ -33,6 +32,5 @@ jobs:
           version: npm run version-packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Publishes to the public npm registry (MIT); requires the NPM_TOKEN secret
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # No npm token: npm trusts this repo + release.yml (package settings > Trusted Publisher).
           NPM_CONFIG_PROVENANCE: true
