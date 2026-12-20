@@ -1,5 +1,11 @@
 # @adasouls/alma-verifier
 
+## 0.4.1
+
+### Patch Changes
+
+- [#14](https://github.com/AdaSouls/alma-verifier/pull/14) [`81fd120`](https://github.com/AdaSouls/alma-verifier/commit/81fd1204e653cf3747d6b68cddf8d0670f306e8f) Thanks [@MatiFalcone](https://github.com/MatiFalcone)! - Write the `bin` path and repository URL in `package.json` the way npm stores them, so publishing no longer prints correction warnings. No change in behaviour.
+
 ## 0.4.0
 
 ### Minor Changes
