@@ -6,29 +6,33 @@ An ALMA identity says who an agent is, a delegation says what it was
 granted, and `alma.yaml` says the limits it runs under. None of that
 moves or stops money by itself. What stops a payment is whatever stands
 between the agent and the key that signs it. This document describes the
-three places that can be, the verdict each one earns, and exactly how the
-verifier decides.
+places the verifier can speak to, the verdict each one earns, and exactly
+how it decides.
 
-## Three rings
+## The rings
 
 | Ring | Where the limits are checked | What it stops | What it doesn't |
 |---|---|---|---|
 | 1. Guard | Inside the agent's own process, before it calls the wallet | Mistakes, runaway loops, prompt-injected tool calls | An agent whose code was changed, or anyone holding the key: they call the wallet directly |
-| 2. Custody | In a service that holds the key and signs only after checking the limits | A modified agent, a stolen agent credential | The custody service itself being compromised or mistaken |
-| 3. Chain | In a Safe's Allowance Module: the agent's signer is a delegate with an allowance per token | Everything above, including a compromised custody service | Spending within the allowance; limits the module doesn't express (see below) |
+| 3. Chain | In a Safe's Allowance Module: the agent's signer is a delegate with an allowance per token | Everything above, and a modified agent or a stolen agent key | Spending within the allowance; limits the module doesn't express (see below) |
+
+A report has no ring 2. Between the guard and the chain there can be a
+service that holds the key and pays only after checking the limits. This
+verifier can't check who holds a key, so it gives that arrangement no
+ring and no verdict: such an agent reads as `ADVISORY`. The chain keeps
+the number 3.
 
 The rings add up. Ring 3 doesn't replace ring 1: the chain will stop the
 hundredth payment of the day, and the guard is what tells the agent why,
 asks a person when a payment is large, and keeps a signed record.
 
-## Four verdicts
+## Three verdicts
 
 | Verdict | Level | Meaning |
 |---|---|---|
 | `UNCONNECTED` | — | No identity, or no active delegation. Nothing has been granted to this agent. |
 | `ADVISORY` | Declare | Limits are configuration the agent's own code may or may not consult. |
-| `CUSTODY-ENFORCED` | Route | Limits are checked before signing by a service the agent can't change; that service could still bypass them. |
-| `CHAIN-ENFORCED` | Lock | The chain rejects any spend over the limits, even if the agent and the custody service are compromised. |
+| `CHAIN-ENFORCED` | Lock | The chain rejects any spend over the limits, even if the agent is compromised. |
 
 The verdict is the highest ring **actually in place**, computed like this
 and in this order:
@@ -41,14 +45,7 @@ and in this order:
    verified against somebody else's Safe.
 3. `CHAIN-ENFORCED` when CUS-03 passes, CUS-02 and CUS-04 don't fail, and
    CUS-05 passes.
-4. `CUSTODY-ENFORCED` when the agent holds no signer, a custody service
-   signs, CUS-05 doesn't fail, and the custody service's signing was
-   established by something other than the caller's word. Nothing in
-   this version can check that, so `--custody-signs` (`custodySigns`)
-   leaves the verdict at what is proven and adds
-   `claimed: { verdict: "CUSTODY-ENFORCED", basis: "stated by the caller, not checked…" }`
-   to the report.
-5. `ADVISORY` otherwise.
+4. `ADVISORY` otherwise.
 
 The rings in a report describe the wallet that was looked at, whoever it
 belongs to; the verdict is about the agent. So a report can show ring 3
@@ -166,7 +163,7 @@ asset**. It does not enforce:
 - the human-approval threshold,
 - counterparty rules.
 
-Those stay with rings 1 and 2. The report says so in CUS-03's detail.
+Those stay with ring 1. The report says so in CUS-03's detail.
 Size the allowance as the amount you accept losing in a day if
 everything above the chain fails.
 

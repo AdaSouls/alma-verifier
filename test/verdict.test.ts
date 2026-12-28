@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { revokeDelegation } from "@adasouls/alma-core";
 import { verify } from "../src/core/report.js";
 import type { ManifestSelfPolicyRules } from "@adasouls/alma-manifest";
-import type { Facts } from "../src/core/types.js";
+import { VERDICTS, type Facts } from "../src/core/types.js";
 import { LIMITS, NOW, ORG, OWNER_A, SIGNER, WALLET, agent, connected, delegation, eoa, manifest, safe } from "./helpers.js";
 
 const status = async (facts: Facts, id: string) => (await verify(facts)).checks.find((c) => c.id === id)!.status;
@@ -47,27 +47,21 @@ describe("the four verdicts", () => {
     expect(await verdict(facts)).toBe("ADVISORY");
   });
 
-  it("CUSTODY-ENFORCED: the agent holds no key and a custody service that was verified signs", async () => {
-    const custody = { chain: "eip155:31337", wallet: WALLET, walletKind: "eoa" as const, signedBy: "custody" as const, custodyVerified: true, controllerProof: "valid" as const, otherFunds: [] };
-    const report = await verify(connected({ custody }));
-    expect(report.verdict).toBe("CUSTODY-ENFORCED");
-    expect(report.claimed).toBeUndefined();
-    expect(report.rings.map((r) => r.state)).toEqual(["unknown", "in place", "missing"]);
-  });
-
-  it("a custody service the caller says signs is a claim: shown as claimed, never as the verdict (B11)", async () => {
-    // `--custody-signs` and no `--signer`: nothing checked who holds the key.
-    const custody = { chain: "eip155:31337", wallet: WALLET, walletKind: "eoa" as const, signedBy: "custody" as const, controllerProof: "valid" as const, otherFunds: [] };
+  it("a plain key nobody says the agent holds is ADVISORY: who holds a key can't be read from a chain", async () => {
+    const custody = { chain: "eip155:31337", wallet: WALLET, walletKind: "eoa" as const, controllerProof: "valid" as const, otherFunds: [] };
     const report = await verify(connected({ custody }));
     expect(report.verdict).toBe("ADVISORY");
-    expect(report.claimed).toEqual({ verdict: "CUSTODY-ENFORCED", basis: expect.stringContaining("not checked") });
-    expect(report.rings.find((r) => r.ring === 2)!.state).toBe("unknown");
-    // Not even claimed when what can be checked doesn't hold up.
-    expect((await verify(connected({ custody: { ...custody, controllerProof: undefined } }))).claimed).toBeUndefined();
+    expect(report.checks.find((c) => c.id === "CUS-01")).toMatchObject({ status: "unknown" });
+    // A report speaks to two rings, the guard and the chain; nothing in it is "claimed".
+    expect(report.rings.map((r) => [r.ring, r.state])).toEqual([[1, "unknown"], [3, "missing"]]);
+    expect(report).not.toHaveProperty("claimed");
   });
 
-  it("not CUSTODY-ENFORCED when the agent also holds a key", async () => {
-    expect(await verdict(connected({ custody: { chain: "eip155:31337", wallet: WALLET, walletKind: "eoa", signedBy: "custody", agentSigner: WALLET, otherFunds: [] } }))).toBe("ADVISORY");
+  it("there are three verdicts, and no caller's statement adds a fourth", async () => {
+    expect(VERDICTS).toEqual(["UNCONNECTED", "ADVISORY", "CHAIN-ENFORCED"]);
+    // Facts written for an earlier version (a custody service said to sign, even marked verified) change nothing.
+    const custody = { chain: "eip155:31337", wallet: WALLET, walletKind: "eoa" as const, signedBy: "custody", custodyVerified: true, controllerProof: "valid" as const, otherFunds: [] };
+    expect(await verdict(connected({ custody }))).toBe("ADVISORY");
   });
 
   it("CHAIN-ENFORCED: a delegate of a Safe whose allowance matches the declared daily limit", async () => {
@@ -263,11 +257,6 @@ describe("a protected wallet only counts for the agent it belongs to", () => {
     expect(report.verdict).toBe("ADVISORY");
   });
 
-  it("the same holds for custody", async () => {
-    const custody = { chain: "eip155:31337", wallet: OTHERS_SAFE, walletKind: "eoa" as const, signedBy: "custody" as const, custodyVerified: true, controllerProof: "valid" as const, otherFunds: [] };
-    expect((await verify(connected({ custody }))).verdict).toBe("ADVISORY");
-    expect((await verify(connected({ custody: { ...custody, wallet: WALLET } }))).verdict).toBe("CUSTODY-ENFORCED");
-  });
 });
 
 describe("what an agent says about itself can't move the verdict", () => {

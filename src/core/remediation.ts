@@ -15,7 +15,7 @@ export const FIXES: Record<string, string> = {
   "POL-03": "Raise `dailySpend` to at least `maxTransaction`, or lower `maxTransaction` to what is really meant.",
   "POL-04": "Add a `counterpartyPolicy` to alma.yaml: an allowlist, or a minimum of completed transactions.",
   "POL-05": "Tighten the agent's limits to what its organization and its delegation allow. An agent's own rules can't raise them.",
-  "CUS-01": "Stop giving the agent the wallet's key. Route: let a custody service sign after checking the limits. Lock: move the funds to a Safe and make the agent a delegate of its Allowance Module.",
+  "CUS-01": "Stop giving the agent the wallet's key. Move the funds to a Safe and make the agent a delegate of its Allowance Module.",
   "CUS-02": "Remove the agent's signer from the Safe's owners, or raise the threshold above one. The agent should be a delegate with an allowance, never an owner.",
   "CUS-03": "Enable the Allowance Module on the Safe and no other module, remove any guard, add the agent's signer as a delegate, and set each asset's allowance to the declared daily limit.",
   "CUS-04": "Lower the on-chain allowance to the declared daily limit (`setAllowance` from the Safe), delete allowances for assets with no declared limit (the native token included), or declare a limit if the chain is right.",

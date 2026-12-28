@@ -68,8 +68,6 @@ export interface VerifyInput {
   chain?: string;
   /** An address whose key the agent's runtime holds. */
   agentSigner?: string;
-  /** A custody service signs for the agent, which holds no key. */
-  custodySigns?: boolean;
 }
 
 export interface CheckInput {
@@ -223,10 +221,9 @@ export class Verifier {
         try {
           const rules = declaredRules(facts);
           const symbols = [...new Set([...(rules.allowedAssets ?? []), ...Object.keys(rules.maxTransaction ?? {}), ...Object.keys(rules.dailySpend ?? {})])];
-          facts.custody = await readCustody(await reader, { wallet: input.walletAddress, agentSigner: input.agentSigner, signedBy: input.custodySigns ? "custody" : undefined, symbols, assets: this.assets(), almaId: facts.identity?.id, controllerProofs: facts.controllerProofs });
+          facts.custody = await readCustody(await reader, { wallet: input.walletAddress, agentSigner: input.agentSigner, symbols, assets: this.assets(), almaId: facts.identity?.id, controllerProofs: facts.controllerProofs });
           sources.push(this.isSimulated(input.chain) ? "simulated chain (not a network)" : `chain ${input.chain} over JSON-RPC`);
           // Who holds the key can't be read from a chain. It is the caller's statement, and the report says so.
-          if (input.custodySigns) sources.push("stated by the caller, not checked: a custody service signs for the agent (shown as claimed, never as the verdict)");
           if (facts.custody.controllerProof) sources.push(`controller proof for ${input.walletAddress}, checked on ${input.chain}`);
           if (input.agentSigner) sources.push(`stated by the caller, not checked: the agent's runtime holds the key of ${input.agentSigner}`);
         } catch {

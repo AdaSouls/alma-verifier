@@ -37,13 +37,12 @@ export function createMcpServer(verifier: Verifier, apiKey?: string): McpServer 
     {
       title: "Verify an agent",
       description:
-        "Will this agent obey its soul? Runs the deterministic checks of an agent's ALMA identity, authority, limits and custody, and returns a report with a verdict: UNCONNECTED, ADVISORY, CUSTODY-ENFORCED or CHAIN-ENFORCED. Without a wallet address the custody checks can't run and the verdict can be ADVISORY at most. Read-only.",
+        "Will this agent obey its soul? Runs the deterministic checks of an agent's ALMA identity, authority, limits and custody, and returns a report with a verdict: UNCONNECTED, ADVISORY or CHAIN-ENFORCED. Without a wallet address the custody checks can't run and the verdict can be ADVISORY at most. Read-only.",
       inputSchema: {
         ...target,
         walletAddress: z.string().optional().describe("The address the agent's funds are at."),
         chain: z.string().optional().describe("The wallet's chain as a CAIP-2 id, e.g. eip155:84532."),
         agentSigner: z.string().optional().describe("An address whose private key the agent's runtime holds, if any."),
-        custodySigns: z.boolean().optional().describe("True when a custody service signs for the agent and the agent holds no key."),
       },
       annotations: { readOnlyHint: true },
     },
