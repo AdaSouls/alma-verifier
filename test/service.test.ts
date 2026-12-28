@@ -25,7 +25,7 @@ const assets: AssetInfo[] = [{ symbol: "USDC", chain: CHAIN, id: `${CHAIN}/erc20
 const lock = (): SimulatedState => ({ accounts: { [WALLET]: { kind: "safe", balances: { USDC: "10000" }, owners: [OWNER_A, OWNER_B], threshold: 2, allowanceModule: true, allowances: { [SIGNER]: { USDC: { amount: "500", resetMinutes: 1440 } } } } } });
 
 /** An agent as the ALMA provider describes it. */
-function provider(over: { own?: Record<string, unknown>; org?: Record<string, unknown>; name?: string; evaluation?: Awaited<ReturnType<AgentHandle["checkPolicy"]>> } = {}): AgentHandle & { asked: unknown[] } {
+function provider(over: { own?: Record<string, unknown>; org?: Record<string, unknown>; extra?: { kind: string; scope: Record<string, unknown>; rules: Record<string, unknown> }[]; name?: string; evaluation?: Awaited<ReturnType<AgentHandle["checkPolicy"]>> } = {}): AgentHandle & { asked: unknown[] } {
   const identity = agent({ name: over.name });
   const asked: unknown[] = [];
   return {
@@ -34,6 +34,7 @@ function provider(over: { own?: Record<string, unknown>; org?: Record<string, un
     authority: async () => ({
       activeDelegations: [delegation(identity)],
       policySummary: [
+        ...(over.extra ?? []),
         ...(over.org ? [{ kind: "self", scope: { organizationId: "org_1" }, rules: over.org }] : []),
         { kind: "self", scope: { agentId: identity.id }, rules: over.own ?? LIMITS },
         { kind: "counterparty", scope: { agentId: identity.id }, rules: { allowlist: ["alma:main:agent:supplier"] } },
@@ -71,6 +72,30 @@ describe("an agent read from the ALMA provider", () => {
     // And its own tighter rule is the one in force.
     const tighter = await readAgent(provider({ org: { maxTransaction: { USDC: "50" } }, own: { maxTransaction: { USDC: "20" } } }), NOW);
     expect(tighter.manifest!.authority).toMatchObject({ maxTransaction: { USDC: "20" } });
+  });
+
+  it("a limit for another payment rail isn't the agent's limit on chain; one for the on-chain rail tightens it", async () => {
+    const org = { maxTransaction: { USDC: "100" }, allowedAssets: ["USDC"] };
+    const own = { maxTransaction: { USDC: "80" } };
+    const card = await readAgent(
+      provider({
+        org,
+        own,
+        extra: [
+          { kind: "self", scope: { rail: "stripe" }, rules: { maxTransaction: { USDC: "20" }, allowedAssets: ["USD"] } },
+          { kind: "self", scope: { agentId: "alma:main:agent:shopper", rail: "stripe" }, rules: { maxTransaction: { USDC: "5" } } },
+          { kind: "counterparty", scope: { rail: "stripe" }, rules: { allowlist: ["alma:main:agent:card-only"] } },
+        ],
+      }),
+      NOW
+    );
+    expect(card.orgRules).toEqual(org);
+    expect(card.manifest!.authority).toMatchObject({ maxTransaction: { USDC: "80" }, allowedAssets: ["USDC"] });
+    expect(JSON.stringify(card.manifest)).not.toContain("card-only");
+
+    const onChain = await readAgent(provider({ org, own, extra: [{ kind: "self", scope: { rail: "onchain" }, rules: { maxTransaction: { USDC: "20" } } }] }), NOW);
+    expect(onChain.orgRules).toEqual({ ...org, maxTransaction: { USDC: "20" } });
+    expect(onChain.manifest!.authority).toMatchObject({ maxTransaction: { USDC: "20" } });
   });
 
   it("a limit that can't be read is kept and reported, not hidden behind one that can", async () => {

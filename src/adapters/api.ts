@@ -19,6 +19,20 @@ export interface AgentSource {
   authority(): Promise<{ activeDelegations: unknown[]; policySummary: { kind: string; scope: Record<string, unknown>; rules: Record<string, unknown> }[] }>;
 }
 
+/**
+ * The rail this package verifies. Custody is read from a chain, so the
+ * limits that matter here are the ones on what the agent pays on chain.
+ */
+const RAIL = "onchain";
+
+/**
+ * A policy scoped to a payment rail (`scope.rail`, policy-engine 0.5)
+ * bears on that rail only, on top of the policies without one. One for
+ * another rail says nothing about an on-chain payment: reading it as the
+ * agent's limit would report a card limit as what the chain must enforce.
+ */
+const bearsOnChain = (policy: { scope: Record<string, unknown> }) => policy.scope.rail == null || policy.scope.rail === RAIL;
+
 const AMOUNT_KEYS = ["maxTransaction", "dailySpend", "humanApprovalThreshold"] as const;
 const LIST_KEYS = ["allowedAssets", "allowedProtocols", "allowedContracts", "allowedActions"] as const;
 
@@ -56,14 +70,15 @@ export async function readAgent(agent: AgentSource, now = new Date()): Promise<A
   const delegations = delegationSchema.array().safeParse(authority.activeDelegations);
   if (!delegations.success) throw new Error("the provider's answer is not a list of ALMA delegations");
 
-  const self = authority.policySummary.filter((p) => p.kind === "self");
+  const policies = authority.policySummary.filter(bearsOnChain);
+  const self = policies.filter((p) => p.kind === "self");
   const own = self.filter((p) => typeof p.scope.agentId === "string").map((p) => p.rules as ManifestSelfPolicyRules);
   const org = self.filter((p) => typeof p.scope.agentId !== "string").map((p) => p.rules as ManifestSelfPolicyRules);
   const orgRules = org.length ? tightest(org) : undefined;
   // What the provider's engine applies (policy-engine 0.2): the tightest rule wins whatever level it was set at,
   // so what is set for every agent is a ceiling the agent's own rules can only lower.
   const effective: ManifestSelfPolicyRules = tightest([...org, ...own]);
-  const counterparty = authority.policySummary.find((p) => p.kind === "counterparty")?.rules as ManifestCounterpartyPolicyRules | undefined;
+  const counterparty = policies.find((p) => p.kind === "counterparty")?.rules as ManifestCounterpartyPolicyRules | undefined;
 
   const capabilities = [...new Set(delegations.data.flatMap((d) => d.scope.capabilities))];
   let manifest: AgentManifest | undefined;
