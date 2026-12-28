@@ -10,7 +10,6 @@ whether anything actually enforces those limits, and says so in one word:
 |---|---|
 | `UNCONNECTED` | No identity, or no active delegation. |
 | `ADVISORY` | Limits are configuration the agent's own code may or may not consult. |
-| `CUSTODY-ENFORCED` | Limits are checked before signing by a service the agent can't change. |
 | `CHAIN-ENFORCED` | The chain rejects any spend over the limits. |
 
 The rule behind them: **a soul can only enforce rules where the agent's
@@ -60,7 +59,6 @@ npx @adasouls/alma-verifier doctor \
 |---|---|
 | `--wallet` | The address the agent's funds are at. |
 | `--signer` | An address whose key the agent's runtime holds. |
-| `--custody-signs` | A custody service signs for the agent, which holds no key. Your word, not checked: the report shows `CUSTODY-ENFORCED` as claimed, never as the verdict. |
 | `--rpc`, `--allowance-module` | Where to read the chain, and the Safe Allowance Module's address on it (one of its published deployments). Only a known Safe deployment counts as a Safe, and any other enabled module, a guard, or an allowance for an asset with no declared limit (the native token included) rules out `CHAIN-ENFORCED`. |
 | `--simulate <file>` | Read custody from a simulated chain instead (see below). |
 | `--org-rules <file>` | The organization's rules, to check the agent doesn't loosen them. |
@@ -191,7 +189,7 @@ explanation, and nothing else. No explanation is needed to use a report.
 
 | Tool | |
 |---|---|
-| `alma_verify_agent` | `almaId` or `projectDir`, plus `walletAddress`, `chain`, `agentSigner`, `custodySigns`. Returns the report. |
+| `alma_verify_agent` | `almaId` or `projectDir`, plus `walletAddress`, `chain`, `agentSigner`. Returns the report. |
 | `alma_check_intent` | `almaId` or `projectDir`, `amount`, `asset`, `to`, and optionally `capability`, `chain`, `counterparty`. Returns `pass`, `fail` or `requires_approval` with reasons. |
 | `alma_explain` | `reportId` or `report`, and optionally `question`. |
 
@@ -224,8 +222,8 @@ Verifies the agent in this folder and opens the result in
 [ALMA Forge](https://forge.adasouls.io), a web page that shows the
 report and, while the command keeps running, lets you verify again, try
 a payment against the limits, and ask for an explanation. It takes the
-same `--wallet`, `--signer`, `--custody-signs`, `--rpc`,
-`--allowance-module` and `--simulate` options as `doctor`.
+same `--wallet`, `--signer`, `--rpc`, `--allowance-module` and
+`--simulate` options as `doctor`.
 
 To verify an agent whose ALMA is kept by an ALMA provider (designed in
 Forge, say) instead of the one in this folder, name it and give its key:
@@ -293,7 +291,7 @@ What to know before running it for others:
 - Local projects are off unless `--project-root` is given.
 - To verify by `almaId`, a caller sends their own provider key in
   `X-AdaSouls-Key`. It is used for that request and not kept.
-- Who holds an agent's key (`agentSigner`, `custodySigns`) is the
+- Who holds an agent's key (`agentSigner`) is the
   caller's statement, and the report's sources say so. A verdict
   obtained this way is only as good as that statement. Which wallet is
   the agent's is not the caller's to state: it has to be bound to the

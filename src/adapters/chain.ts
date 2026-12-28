@@ -34,8 +34,6 @@ export interface CustodyQuestion {
   wallet: string;
   /** An address whose key the agent's runtime holds. Leave out when it holds none. */
   agentSigner?: string;
-  /** Set when a custody service signs for the agent. */
-  signedBy?: "custody";
   /** The asset symbols the agent's limits name. */
   symbols: string[];
   assets: AssetInfo[];
@@ -48,7 +46,7 @@ export interface CustodyQuestion {
 export async function readCustody(reader: ChainReader, q: CustodyQuestion): Promise<CustodyFacts> {
   const walletKind = await reader.kind(q.wallet);
   const known = q.symbols.map((s) => findAsset(q.assets, reader.chain, s)).filter((a): a is AssetInfo => a !== undefined);
-  const facts: CustodyFacts = { chain: reader.chain, wallet: q.wallet, walletKind, agentSigner: q.agentSigner, signedBy: q.signedBy, otherFunds: [] };
+  const facts: CustodyFacts = { chain: reader.chain, wallet: q.wallet, walletKind, agentSigner: q.agentSigner, otherFunds: [] };
 
   // Only a proof for this identity, this wallet and this chain counts; the chain says whether the signature is the wallet's.
   const proof = q.almaId ? q.controllerProofs?.find((p) => p.almaId === q.almaId && p.chain === reader.chain && p.wallet.toLowerCase() === q.wallet.toLowerCase()) : undefined;

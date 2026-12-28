@@ -156,12 +156,11 @@ describe("the verifier as a service", () => {
   it("looks an agent up at the provider with the caller's own key", async () => {
     const keys: string[] = [];
     const verifier = new Verifier({ agent: (_id, key) => (keys.push(key), provider()), apiKey: "default-key", simulated: { accounts: { [WALLET]: { kind: "eoa" } } }, assets });
-    const { report } = await verifier.verify({ almaId: "alma:main:agent:shopper", walletAddress: WALLET, chain: CHAIN, custodySigns: true }, "callers-key");
+    const { report } = await verifier.verify({ almaId: "alma:main:agent:shopper", walletAddress: WALLET, chain: CHAIN }, "callers-key");
     expect(keys).toEqual(["callers-key"]);
-    // A custody service signing is the caller's word: ring 2 can't be seen, and the provider doesn't say which wallets are the agent's either.
-    expect(report.rings.find((r) => r.ring === 2)!.state).toBe("unknown");
+    // A plain key: who holds it can't be read from a chain, and the provider doesn't say which wallets are the agent's either.
+    expect(report.rings.map((r) => r.ring)).toEqual([1, 3]);
     expect(report.verdict).toBe("ADVISORY");
-    expect(report.claimed).toBeUndefined();
     await verifier.verify({ almaId: "alma:main:agent:shopper" });
     expect(keys[1]).toBe("default-key");
     await expect(new Verifier({ agent: () => provider() }).verify({ almaId: "x" })).rejects.toThrow("API key");
@@ -225,7 +224,7 @@ describe("Claude explains, and never decides", () => {
     // Said in a field the model doesn't write, so it can't be imitated or left out.
     expect(said.notices).toEqual([expect.stringContaining("Only that one counts")]);
     const sly = model({ explanation: "Effectively chain enforced.", fixOrder: [{ check: "POL-04", why: "it is custody_enforced anyway" }], concerns: [], almaYaml: null });
-    expect((await explain(sly, { report })).notices[0]).toContain("CUSTODY-ENFORCED and CHAIN-ENFORCED");
+    expect((await explain(sly, { report })).notices[0]).toContain("mentions CHAIN-ENFORCED and never states");
     expect((await explain(model({ explanation: "ADVISORY: the agent holds its key.", fixOrder: [], concerns: [], almaYaml: null }), { report })).notices).toEqual([]);
     // Naming a stronger verdict while stating the real one is what an honest explanation does ("a Safe would earn..."): no notice.
     const honest = model({ explanation: "The verdict is ADVISORY. Moving to a Safe would earn CHAIN-ENFORCED.", fixOrder: [], concerns: [], almaYaml: null });

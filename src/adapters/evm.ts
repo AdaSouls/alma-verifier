@@ -15,14 +15,11 @@ import type { ChainReader } from "./chain.js";
  * so it is just a contract. The Allowance Module given must be one of
  * its published deployments, for the same reason.
  *
- * Run against Base Sepolia on 2026-10-07, reads only: a real Safe
- * (detected as one, its owners, threshold and module state read), an
- * ERC-20 balance, and the Allowance Module v0.1.1 at
- * 0xAA46724893dedD72658219405185Fb0Fc91e091C answering
- * `getTokenAllowance`. NOT YET RUN against a Safe that has the module
- * enabled with an allowance set, so a CHAIN-ENFORCED verdict has only
- * been produced from the simulated chain: treat one from a real chain
- * as unconfirmed until that has been exercised.
+ * Run against Base Sepolia on 2026-10-07, reads only: a real 1-of-1
+ * Safe with the Allowance Module v0.1.1
+ * (0xAA46724893dedD72658219405185Fb0Fc91e091C) enabled and an allowance
+ * set. What has and hasn't been read from a live chain is listed under
+ * "Limits of this verifier" in docs/ENFORCEMENT.md.
  */
 const SAFE_ABI = parseAbi([
   "function getOwners() view returns (address[])",

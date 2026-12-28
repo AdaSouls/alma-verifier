@@ -200,7 +200,7 @@ function custody(f: Facts): CheckResult[] {
       ? r("CUS-01", "pass", `The wallet is a ${c.walletKind === "safe" ? "Safe" : "contract"}, not a plain key.`)
       : holdsWallet
         ? r("CUS-01", "fail", "The wallet is a plain key and the agent holds it: whatever limits are declared, the agent's own code can ignore them.")
-        : r("CUS-01", c.signedBy === "custody" ? "pass" : "unknown", c.signedBy === "custody" ? "The wallet is a plain key held by the custody service; the agent holds no signer." : "The wallet is a plain key, and who holds it wasn't stated.");
+        : r("CUS-01", "unknown", "The wallet is a plain key, and who holds it can't be read from a chain.");
 
   if (c.walletKind !== "safe" || !c.safe) {
     const na = "The wallet is not a Safe.";

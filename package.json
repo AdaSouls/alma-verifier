@@ -56,10 +56,10 @@
     "release": "npm run build && changeset publish"
   },
   "dependencies": {
-    "@adasouls/alma-core": "^0.8.0",
-    "@adasouls/alma-manifest": "^0.2.1",
-    "@adasouls/policy-engine": "^0.2.0",
-    "@adasouls/sdk": "^0.4.0",
+    "@adasouls/alma-core": "^0.10.0",
+    "@adasouls/alma-manifest": "^0.3.0",
+    "@adasouls/policy-engine": "^0.5.0",
+    "@adasouls/sdk": "^0.10.0",
     "@anthropic-ai/sdk": "^0.131.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "commander": "^12.1.0",

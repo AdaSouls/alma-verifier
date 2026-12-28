@@ -6,15 +6,18 @@ import type { AgentManifest, ManifestSelfPolicyRules } from "@adasouls/alma-mani
  * What enforces an agent's limits, from weakest to strongest. An agent's
  * verdict is the highest level actually in place: a soul can only
  * enforce rules where the agent's keys live.
+ *
+ * There is no verdict for a service that signs on the agent's behalf:
+ * nothing in this package can check who holds a key, and a verdict only
+ * says what was checked.
  */
-export const VERDICTS = ["UNCONNECTED", "ADVISORY", "CUSTODY-ENFORCED", "CHAIN-ENFORCED"] as const;
+export const VERDICTS = ["UNCONNECTED", "ADVISORY", "CHAIN-ENFORCED"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
 export const VERDICT_MEANING: Record<Verdict, string> = {
   UNCONNECTED: "No identity, or no active delegation: nothing has been granted to this agent.",
   ADVISORY: "Limits are configuration the agent's own code may or may not consult.",
-  "CUSTODY-ENFORCED": "Limits are checked before signing by a service the agent can't change; that service could still bypass them.",
-  "CHAIN-ENFORCED": "The chain rejects any spend over the limits, even if the agent and the custody service are compromised.",
+  "CHAIN-ENFORCED": "The chain rejects any spend over the limits, even if the agent is compromised.",
 };
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
@@ -44,7 +47,7 @@ export interface Allowance {
   resetMinutes: number;
 }
 
-/** Where the agent's funds are and who can move them: read from the chain, or from the custody service. */
+/** Where the agent's funds are and who can move them, read from the chain. */
 export interface CustodyFacts {
   /** CAIP-2, e.g. "eip155:84532". */
   chain: string;
@@ -54,18 +57,9 @@ export interface CustodyFacts {
   walletKind: "eoa" | "safe" | "contract";
   /**
    * An address whose private key the agent's runtime holds. Undefined:
-   * it holds none, and something else signs (see `signedBy`).
+   * none was stated. Who holds a key can't be read from a chain.
    */
   agentSigner?: string;
-  /** Who signs the agent's payments when it holds no key: the custody service checks policy before signing. */
-  signedBy?: "custody";
-  /**
-   * True only when `signedBy` was established by something that checked
-   * it, not by a caller's word. Nothing in this package can check it yet,
-   * so a caller's `--custody-signs` leaves it unset and the report shows
-   * CUSTODY-ENFORCED as claimed, never as the verdict.
-   */
-  custodyVerified?: boolean;
   /**
    * A signature from the wallet over the controller-proof message for this
    * identity and chain: "valid" when the chain confirmed it (ecrecover for
@@ -144,8 +138,12 @@ export interface Facts {
 }
 
 export interface Ring {
-  /** 1: a guard in the agent's process. 2: the custody service. 3: the chain. */
-  ring: 1 | 2 | 3;
+  /**
+   * 1: a guard in the agent's process. 3: the chain. There is no ring 2
+   * in a report: it was a custody service signing for the agent, which
+   * nothing here could check. The chain keeps its number.
+   */
+  ring: 1 | 3;
   name: string;
   stops: string;
   /** "in place": this ring enforces the limits now. "missing": it isn't set up. "misconfigured": set up, but not at the declared limits. "unknown": couldn't be determined. */
@@ -161,11 +159,6 @@ export interface Report {
   generatedAt: string;
   verdict: Verdict;
   meaning: string;
-  /**
-   * A higher level the caller stated and nothing checked (today: a custody
-   * service signing). Shown next to the verdict, never as it.
-   */
-  claimed?: { verdict: Verdict; basis: string };
   rings: Ring[];
   checks: CheckResult[];
   /** What the verification looked at, so a reader knows its reach. */

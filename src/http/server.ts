@@ -8,7 +8,7 @@ import { InputError, NotConfigured, NotFound, UpstreamError, type CheckInput, ty
  * The verifier over HTTP, and the MCP tools over streamable HTTP at
  * /mcp.
  *
- *   POST /v1/verify        { almaId | projectDir, walletAddress?, chain?, agentSigner?, custodySigns? }
+ *   POST /v1/verify        { almaId | projectDir, walletAddress?, chain?, agentSigner? }
  *   POST /v1/check         { almaId | projectDir, amount, asset, to, capability?, chain?, counterparty? }
  *   POST /v1/explain       { reportId | report, question?, language? }
  *   GET  /v1/reports/:id
@@ -94,15 +94,9 @@ const required = (body: Record<string, unknown>, key: string): string => {
   if (v === undefined) throw new HttpError(400, `${key} is required`);
   return v;
 };
-const bool = (body: Record<string, unknown>, key: string): boolean | undefined => {
-  const v = body[key];
-  if (v === undefined || v === null) return undefined;
-  if (typeof v !== "boolean") throw new HttpError(400, `${key} must be true or false`);
-  return v;
-};
 
 function verifyInput(b: Record<string, unknown>): VerifyInput {
-  return { almaId: str(b, "almaId", 200), projectDir: str(b, "projectDir"), walletAddress: str(b, "walletAddress", 64), chain: str(b, "chain", 64), agentSigner: str(b, "agentSigner", 64), custodySigns: bool(b, "custodySigns") };
+  return { almaId: str(b, "almaId", 200), projectDir: str(b, "projectDir"), walletAddress: str(b, "walletAddress", 64), chain: str(b, "chain", 64), agentSigner: str(b, "agentSigner", 64) };
 }
 
 function checkInput(b: Record<string, unknown>): CheckInput {

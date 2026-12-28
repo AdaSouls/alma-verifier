@@ -34,9 +34,8 @@ const GROUPS: [string, string][] = [["IDN", "Identity"], ["AUT", "Authority"], [
 
 export function render(report: Report): string {
   const lines: string[] = [];
-  const colour = report.verdict === "CHAIN-ENFORCED" || report.verdict === "CUSTODY-ENFORCED" ? green : report.verdict === "ADVISORY" ? yellow : red;
+  const colour = report.verdict === "CHAIN-ENFORCED" ? green : report.verdict === "ADVISORY" ? yellow : red;
   lines.push("", `${bold("Verdict")}  ${colour(bold(report.verdict))}`, `         ${report.meaning}`);
-  if (report.claimed) lines.push(`${bold("Claimed")}  ${yellow(report.claimed.verdict)}  ${dim(`(${report.claimed.basis})`)}`);
   lines.push(`${bold("Agent")}    ${report.subject ?? "none"}`);
   if (report.scope.wallet) lines.push(`${bold("Wallet")}   ${report.scope.wallet} on ${report.scope.chain}`);
   lines.push("", bold("What stands between this agent and the funds"));
@@ -62,7 +61,6 @@ interface DoctorOptions {
   cwd: string;
   wallet?: string;
   signer?: string;
-  custodySigns?: boolean;
   rpc?: string;
   allowanceModule?: string;
   simulate?: string;
@@ -96,8 +94,7 @@ async function doctor(o: DoctorOptions): Promise<void> {
       } else throw new Error("no chain to read it from was given (--rpc, or --simulate for a simulated one)");
       const rules = declaredRules(facts);
       const symbols = [...new Set([...(rules.allowedAssets ?? []), ...Object.keys(rules.maxTransaction ?? {}), ...Object.keys(rules.dailySpend ?? {})])];
-      facts.custody = await readCustody(reader, { wallet: o.wallet, agentSigner: o.signer, signedBy: o.custodySigns ? "custody" : undefined, symbols, assets, almaId: facts.identity?.id, controllerProofs: facts.controllerProofs });
-      if (o.custodySigns) sources.push("stated by the caller, not checked: a custody service signs for the agent (shown as claimed, never as the verdict)");
+      facts.custody = await readCustody(reader, { wallet: o.wallet, agentSigner: o.signer, symbols, assets, almaId: facts.identity?.id, controllerProofs: facts.controllerProofs });
       if (o.signer) sources.push(`stated by the caller, not checked: the agent's runtime holds the key of ${o.signer}`);
     } catch (err) {
       facts.custodyUnreadable = (err instanceof Error ? err.message : String(err)).split("\n")[0];
@@ -134,7 +131,6 @@ program
   .option("--cwd <dir>", "the project's folder", ".")
   .option("--wallet <address>", "the address the agent's funds are at")
   .option("--signer <address>", "an address whose key the agent's runtime holds")
-  .option("--custody-signs", "a custody service signs for the agent, which holds no key")
   .option("--rpc <url>", "a JSON-RPC endpoint of the wallet's chain (read-only calls)")
   .option("--allowance-module <address>", "the Safe Allowance Module's address on that chain")
   .option("--simulate <file>", "read custody from a simulated chain described in a JSON file")
@@ -346,7 +342,6 @@ interface ForgeFlags {
   agent?: string;
   wallet?: string;
   signer?: string;
-  custodySigns?: boolean;
   rpc?: string;
   allowanceModule?: string;
   simulate?: string;
@@ -365,7 +360,6 @@ program
   .option("--agent <almaId>", "verify an agent kept by an ALMA provider instead of this folder, with ADASOULS_API_KEY (and ADASOULS_API_URL)")
   .option("--wallet <address>", "the address the agent's funds are at")
   .option("--signer <address>", "an address whose key the agent's runtime holds")
-  .option("--custody-signs", "a custody service signs for the agent, which holds no key")
   .option("--rpc <url>", "a JSON-RPC endpoint of the wallet's chain (read-only calls)")
   .option("--allowance-module <address>", "the Safe Allowance Module's address on that chain")
   .option("--simulate <file>", "read custody from a simulated chain described in a JSON file")
@@ -414,7 +408,7 @@ program
       explainer: withModel ? { client: streamed(new Anthropic({ timeout: EXPLAINER_TIMEOUT_MS, maxRetries: 1 })), model: o.model ?? process.env.ALMA_VERIFIER_MODEL ?? DEFAULT_MODEL } : undefined,
     });
 
-    const target = { ...(o.agent ? { almaId: o.agent } : { projectDir: "." }), ...(o.wallet ? { walletAddress: o.wallet, chain } : {}), ...(o.signer ? { agentSigner: o.signer } : {}), ...(o.custodySigns ? { custodySigns: true } : {}) };
+    const target = { ...(o.agent ? { almaId: o.agent } : { projectDir: "." }), ...(o.wallet ? { walletAddress: o.wallet, chain } : {}), ...(o.signer ? { agentSigner: o.signer } : {}) };
     /** What Forge shows next to the report. Read again on each request, so an edited alma.yaml shows after the next run. */
     const project = async () => {
       // From the provider, the limits are the ones in force there; a failure to read them leaves them out, and the report stands.
