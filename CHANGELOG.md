@@ -1,5 +1,11 @@
 # @adasouls/alma-verifier
 
+## 0.4.2
+
+### Patch Changes
+
+- [#16](https://github.com/AdaSouls/alma-verifier/pull/16) [`2c37207`](https://github.com/AdaSouls/alma-verifier/commit/2c372079bbffebbd67eb4d13d41558fb8363a1d4) Thanks [@MatiFalcone](https://github.com/MatiFalcone)! - `readAgent` no longer reads a limit set for another payment rail as the agent's limit. An ALMA provider can scope a policy to a rail (`scope.rail`, for example "up to 20 USD per payment on Stripe"); such a policy was combined with the rest, so a card limit was reported, and written to the manifest, as what the agent may pay on chain. Policies for the `onchain` rail still tighten the general ones, and those for any other rail are left out, counterparty policies included.
+
 ## 0.4.1
 
 ### Patch Changes
